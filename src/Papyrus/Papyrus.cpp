@@ -55,12 +55,42 @@ namespace Papyrus {
 			CurrencyManager::SetTrainingOverrides(overrideMult, multiplier, overrideBase, baseOverride);
 		}
 		catch (const std::exception&) {
-			logger::warn("Caught exception when converting strings to floats in SetTrainingOverridesConsole");
+			logger::WARN("Caught exception when converting strings to floats in SetTrainingOverridesConsole");
 		}
 	}
 
 	void ReloadINISettings(STATIC_ARGS) {
 		CurrencyManager::ReloadIniSettings();
+	}
+
+	void ShowTutorialMessage(STATIC_ARGS, RE::BGSMessage* a_msg) {
+		if (!a_msg) {
+			a_vm->TraceStack("Cannot call ShowTutorialMessage with a NONE akMessage.", a_stackID, RE::BSScript::IVirtualMachine::Severity::kWarning);
+			return;
+		}
+#ifdef SKYRIMVR
+		// VR: CommonLibVR lacks TutorialMenu::OpenMenu(BGSMessage*) and the tutorials-shown
+		// array has no known VR address, so fall back to a plain message box.
+		RE::BSString text;
+		a_msg->GetDescription(text, a_msg);
+		RE::DebugMessageBox(text.empty() ? a_msg->GetName() : text.c_str());
+#else
+		RE::TutorialMenu::OpenMenu(a_msg);
+#endif
+	}
+
+	bool SuppressGoldNotifications(STATIC_ARGS, bool a_bSuppress) {
+		auto* manager = CurrencyManager::CurrencyManager::GetSingleton();
+		if (!manager) {
+			a_vm->TraceStack("[IsSuppressingGoldNotifications]: Internal Error, failed to fetch Currency Manager.", a_stackID, RE::BSScript::IVirtualMachine::Severity::kError);
+			return false;
+		}
+		manager->SetSuppressNotifications(a_bSuppress);
+		return true;
+	}
+
+	bool IsSuppressingGoldNotifications(STATIC_ARGS) {
+		return CurrencyManager::SupressingGoldNotifications();
 	}
 
 	bool Bind(VM& a_vm)
@@ -73,6 +103,9 @@ namespace Papyrus {
 		BIND(SetTrainingOverrides);
 		BIND(SetTrainingOverridesConsole);
 		BIND(ReloadINISettings);
+		BIND(ShowTutorialMessage);
+		BIND(IsSuppressingGoldNotifications);
+		BIND(SuppressGoldNotifications);
 		return true;
 	}
 

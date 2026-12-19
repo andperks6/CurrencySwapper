@@ -1,91 +1,44 @@
-# VR Address Verification Needed
+# VR Address Notes (2.2.2)
 
-This document lists the NEW hooks added in CurrencySwapper 2.0 that need VR address verification. These hooks did not exist in the previous VR 1.x port, so their offsets need to be verified for SkyrimVR.
+All hook sites were checked against a Steamless-decrypted SkyrimVR.exe (1.4.15): each target is an
+`E8` call to the expected function, with arguments that match the hook's signature. IDs are SE/VR
+Address Library IDs. Offsets that differ from AE were taken from the VR disassembly. They are not
+guesses from AE.
 
-## New Training Hooks Requiring Verification
+| Hook | AE ID, offset | VR ID, offset | VR call target |
+|------|---------------|---------------|----------------|
+| **Barter** | | | |
+| GetPlayerGold | 50957, 0x69 | 50013, 0x69 | Actor::GetGoldAmount |
+| GetVendorGold | 50957, 0x139 | 50013, 0x139 | ExtraContainerChanges::Data::GetGoldAmount |
+| GetGoldFromSale | 50951, 0x257 | 50007, 0x257 | LookupFormByID |
+| GetGoldFromPurchase | 50951, 0x121 | 50007, 0x121 | (15877) |
+| RawDeal | 50952, 0xB1 | 50008, 0xB1 | (10978) |
+| RejectedDeal | 50951, 0x1A7 | 50007, 0x1A7 | DebugNotification |
+| RecalcVendorGold | 50957, 0x2F7 | 50013, 0x2F7 | GFx invoke (80520) |
+| ShowBarterMenu | 50955, 0x21 | 50011, 0x21 | (36477) |
+| **Training** (re-enabled in 2.2.2) | | | |
+| SetupTrainingMenu | 52666, 0x17E | 51792, 0x17F | TrainingMenu::UpdateText |
+| GetPlayerGold | 52667, 0x96 | 51793, 0x8F | Actor::GetGoldAmount |
+| CalculateTrainingCost | 52667, 0x87 | 51793, 0x80 | CalculateTrainingCost |
+| RemovePlayerGold | 52667, 0xC3 | 51793, 0xB9 | PlayerCharacter remove-gold (36511) |
+| SendNotEnoughGoldMessage | 52667, 0x1BB | 51793, 0x12E | DebugNotification |
+| CalculateTrainingCostTextUpdate | 52668, 0x291 | 51794, 0x294 | CalculateTrainingCost |
+| UpdateTrainingCurrency | 52668, 0x31B | 51794, 0x31E | Actor::GetGoldAmount |
+| **Crime** (new in 2.2.x) | | | |
+| CanPayCrimeGold | 21704, 0x3C | 21247, 0x42 ¹ | Actor::GetGoldAmount |
+| PayFine → RemoveBountyCurrency | 40659, 0x12B | 39573, 0x15F ¹ | PlayerCharacter remove-gold (36511) |
+| **Notifications** (new in 2.2.x) | | | |
+| ItemAddedNotification | 16127, 0x182 | 15887, 0x178 ¹ | inventory-change notification (50741) |
 
-### 1. CalculateTrainingCostHook::CalculateTrainingCost
-**File:** `src/Hooks/Training/TrainingHooks.cpp:132`
-**Current:** `REL::ID(51793), 0x87`
-**Status:** ⚠️ **NEEDS VR VERIFICATION**
+¹ Not in VR Address Library 0.319.0 or older. Added by
+https://github.com/alandtse/skyrim_vr_address_library/pull/414. Do not release this plugin
+until a library release has these ids. Older libraries fail at load with "failed to find in address library".
 
-This hook intercepts the training cost calculation. In AE, this was at `REL::ID(52667), 0x87`.
+## VR-specific deviations from upstream
 
-**What to verify:**
-- Confirm that the offset 0x87 is correct for VR in REL::ID 51793
-- Test training menu to ensure costs are calculated correctly with custom currency
-
----
-
-### 2. CalculateTrainingCostHook::CalculateTrainingCostTextUpdate
-**File:** `src/Hooks/Training/TrainingHooks.cpp:143`
-**Current:** `REL::ID(51794), 0x291`
-**Status:** ⚠️ **NEEDS VR VERIFICATION**
-
-This hook updates the displayed training cost text in the training menu. In AE, this was at `REL::ID(52668), 0x291`.
-
-**What to verify:**
-- Confirm that the offset 0x291 is correct for VR in REL::ID 51794
-- Test training menu UI to ensure the cost text updates properly with custom currency
-
----
-
-### 3. SendNotEnoughGoldMessageHook::SendNotEnoughGoldMessage
-**File:** `src/Hooks/Training/TrainingHooks.cpp:167`
-**Current:** `REL::ID(51793), 0x1BB`
-**Status:** ⚠️ **NEEDS VR VERIFICATION**
-
-This hook intercepts the "not enough gold" message during training. In AE, this was at `REL::ID(52667), 0x1BB`.
-
-**What to verify:**
-- Confirm that the offset 0x1BB is correct for VR in REL::ID 51793
-- Test training without sufficient custom currency to verify the message displays correctly
-
----
-
-## How to Verify
-
-1. **Build and test the plugin** - The pattern validation (`REL::make_pattern<"E8">().match()`) will fail if the offset is completely wrong
-2. **Check logs** - If pattern validation fails, the log will show which hook failed
-3. **Use a disassembler/debugger** - Compare the VR binary to find the correct offsets if needed
-4. **Functional testing:**
-   - Set a custom currency using the mod
-   - Open training menu with a trainer
-   - Verify:
-     - Training cost displays correctly
-     - Training cost text updates when switching skills
-     - "Not enough [currency name]" message appears when insufficient funds
-     - Training completes successfully when you have enough custom currency
-
-## REL::ID Mappings (AE → VR)
-
-For reference, here are the verified REL::ID mappings:
-
-| Function | AE ID | VR ID | Notes |
-|----------|-------|-------|-------|
-| **Barter Hooks** | | | |
-| GetPlayerGold | 50957 | 50013 | ✅ Verified |
-| GetVendorGold | 50957 | 50013 | ✅ Verified |
-| GetGoldFromSale | 50951 | 50007 | ✅ Verified |
-| GetGoldFromPurchase | 50951 | 50007 | ✅ Verified |
-| RawDeal | 50952 | 50008 | ✅ Verified |
-| RejectedDeal | 50951 | 50007 | ✅ Verified |
-| RecalcVendorGold | 50957 | 50013 | ✅ Verified |
-| ShowBarterMenu | 50955 | 50011 | ✅ Verified |
-| **Training Hooks** | | | |
-| SetupTrainingMenu | 52666 | 51792 | ✅ Verified |
-| GetPlayerGold (Training) | 52667 | 51793 | ✅ Verified |
-| CalculateTrainingCost | 52667 | 51793 | ⚠️ **Offset 0x87 needs verification** |
-| CalculateTrainingCostTextUpdate | 52668 | 51794 | ⚠️ **Offset 0x291 needs verification** |
-| RemovePlayerGold | 52667 | 51793 | ✅ Verified |
-| SendNotEnoughGoldMessage | 52667 | 51793 | ⚠️ **Offset 0x1BB needs verification** |
-| UpdateTrainingCurrency | 52668 | 51794 | ✅ Verified |
-| **Offsets** | | | |
-| UpdateBottomBar | 50957 | 50013 | ✅ Verified |
-| MoveItemBetweenContainers | 16059 | 15821 | ✅ Verified |
-| RemoveItem | 51636 | 50741 | ✅ Verified |
-
----
-
-**Last Updated:** 2025-12-31
-**Branch:** vr-2.0
+- `ShowTutorialMessage` (Papyrus): CommonLibVR has no `TutorialMenu::OpenMenu(BGSMessage*)`, and the
+  tutorials-shown array has no known VR address. On VR the message text is shown in a plain message box instead.
+- `SendHUDMessage::ShowHUDMessage` is shimmed to `RE::DebugNotification` (same engine function, ID 52050).
+- REX logging, `REX::TSingleton`, `REL::Pattern` and `REL::GetTrampoline` are shimmed in `src/Common/PCH.h`.
+- The trampoline is allocated in `Hooks::Install()`, because CommonLibVR's `SKSE::Init` takes no trampoline options.
+- `CurrencySwapper.log` is written in Release builds too.

@@ -12,13 +12,64 @@
 
 #define DLLEXPORT __declspec(dllexport)
 
+// ---------------------------------------------------------------------------
+// VR fork compatibility shims.
+// Upstream builds against a newer CommonLibSSE than alandtse's CommonLibVR.
+// These forward the newer API names to what CommonLibVR provides, so upstream
+// sources merge with minimal changes.
+// ---------------------------------------------------------------------------
+#ifdef ERROR
+#	undef ERROR
+#endif
+namespace REX
+{
+#define CS_REX_LOG_SHIM(a_name, a_level)                                           \
+	template <class... Args>                                                       \
+	inline void a_name(spdlog::format_string_t<Args...> a_fmt, Args&&... a_args)   \
+	{                                                                              \
+		spdlog::log(spdlog::level::a_level, a_fmt, std::forward<Args>(a_args)...); \
+	}
+	CS_REX_LOG_SHIM(TRACE, trace)
+	CS_REX_LOG_SHIM(DEBUG, debug)
+	CS_REX_LOG_SHIM(INFO, info)
+	CS_REX_LOG_SHIM(WARN, warn)
+	CS_REX_LOG_SHIM(ERROR, err)
+	CS_REX_LOG_SHIM(CRITICAL, critical)
+#undef CS_REX_LOG_SHIM
+
+	[[noreturn]] inline void FAIL(std::string_view a_msg)
+	{
+		SKSE::stl::report_and_fail(a_msg);
+	}
+
+	template <class T>
+	using TSingleton = Singleton<T>;
+}
+
+namespace REL
+{
+	template <stl::nttp::string S>
+	using Pattern = decltype(make_pattern<S>());
+
+	inline auto& GetTrampoline() { return SKSE::GetTrampoline(); }
+}
+
+namespace RE::SendHUDMessage
+{
+	// Same engine function as RE::DebugNotification (SE/VR ID 52050).
+	inline void ShowHUDMessage(const char* a_notification, const char* a_soundToPlay = nullptr, bool a_cancelIfAlreadyQueued = true)
+	{
+		RE::DebugNotification(a_notification, a_soundToPlay, a_cancelIfAlreadyQueued);
+	}
+}
+
 #ifndef NDEBUG
-#define LOG_DEBUG(msg, ...) logger::debug(msg, ##__VA_ARGS__)
+#define LOG_DEBUG(msg, ...) logger::DEBUG(msg, ##__VA_ARGS__)
 #else
 #define LOG_DEBUG(msg, ...)
 #endif
 
-namespace logger = SKSE::log;
+namespace logger = REX;
 
 using namespace std::literals;
 namespace util
@@ -62,8 +113,6 @@ namespace util
         }
     };
 
-    using SKSE::stl::report_and_fail;
-
     template <class T>
     using istring_map = std::map<std::string, T, iless>;
 }
@@ -86,7 +135,7 @@ namespace stl {
 template <class T>
 inline constexpr bool always_false = false;
 
-#define SECTION_SEPARATOR logger::info("=========================================================="sv)
+#define SECTION_SEPARATOR logger::INFO("=========================================================="sv)
 
 #ifdef SKYRIM_AE
 #	define OFFSET(se, ae) ae
